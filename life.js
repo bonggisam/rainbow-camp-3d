@@ -217,5 +217,5 @@ export function buildLife({ scene, P, SITES, FACILITIES, STREAM_EXT, glowTex, PP
     });
   }
   function setNight(on) { fires.forEach(f => { f.glow.material.opacity = on ? .95 : .35; f.glow.scale.setScalar(on ? 7 : 4); }); flocks.forEach(fl => fl.birds.forEach(b => (b.b.g.visible = !on))); herons.forEach(h => (h.b.g.visible = !on)); }
-  return { update, setNight, count: actors.length + soccer.kids.length + pitches.length * 3 };
+  return { update, setNight, fires, count: actors.length + soccer.kids.length + pitches.length * 3 };
 }

@@ -9,6 +9,7 @@ import { buildStream } from "./stream.js";
 import { makeStylishTent, buildDecor } from "./decor.js";
 import { createMusic } from "./music.js";
 import { buildWild } from "./wildlife.js";
+import { buildNightCamp } from "./nightcamp.js";
 
 const PPM = 9, OX = 2000, OY = 1250;            // 사진 픽셀 → 미터
 const P = (px, py) => [(px - OX) / PPM, (py - OY) / PPM];
@@ -342,13 +343,18 @@ function makeTent(color) {   // 손님 텐트 느낌(돔)
 const siteObjs = new Map();
 const postMat = new THREE.MeshLambertMaterial({ color: "#4a3426" }), plateMat = new THREE.MeshLambertMaterial({ color: "#f4f4f0" }), elecMat = new THREE.MeshLambertMaterial({ color: "#c62828" });
 const lanterns = [];
+const gravelMat = (() => { const c = document.createElement("canvas"); c.width = c.height = 256; const g = c.getContext("2d"); g.fillStyle = "#b4b0a6"; g.fillRect(0, 0, 256, 256);
+  for (let k = 0; k < 2600; k++) { g.fillStyle = ["#d2cec4", "#9c988e", "#c3bfb4", "#8a867c", "#e0dcd2", "#a9a59a"][k % 6]; g.beginPath(); g.ellipse(Math.random() * 256, Math.random() * 256, 1 + Math.random() * 2.6, 1 + Math.random() * 2, Math.random() * 3, 0, 7); g.fill(); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(2, 2); return new THREE.MeshLambertMaterial({ map: t }); })();
 const glowTex = (() => { const c = document.createElement("canvas"); c.width = c.height = 64; const g = c.getContext("2d"); const r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, "rgba(255,220,150,1)"); r.addColorStop(.3, "rgba(255,180,90,.55)"); r.addColorStop(1, "rgba(255,160,60,0)"); g.fillStyle = r; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
 const PITCH = new Set(SITES.filter((s, i) => !s.tarp && i % 3 === 1).slice(0, 4).map(s => s.id));   // life.js가 텐트 치는 장면을 놓는 빈 사이트
 SITES.forEach((s, i) => {
-  const [x, z] = P(s.px, s.py), grp = new THREE.Group(); grp.position.set(x, 0, z);
+  const [x, z] = P(s.px, s.py), grp = new THREE.Group(); grp.position.set(x, 0, z); grp.userData.siteId = s.id;
   const zc = ZONES[s.zone].color;
-  const pad = new THREE.Mesh(new THREE.CylinderGeometry(3.6, 3.6, .08, 24), new THREE.MeshLambertMaterial({ color: zc, transparent: true, opacity: .35 }));
-  pad.position.y = .05; grp.add(pad);
+  // 사진: 사이트 바닥은 회색 파쇄석. 구역 색은 가장자리 띠로만 표시
+  const gravel = new THREE.Mesh(new THREE.CylinderGeometry(3.6, 3.7, .08, 28), gravelMat); gravel.position.y = .04; gravel.receiveShadow = true; grp.add(gravel);
+  const pad = new THREE.Mesh(new THREE.RingGeometry(3.55, 3.8, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: zc, transparent: true, opacity: .8 }));
+  pad.position.y = .09; grp.add(pad);
   if (s.tarp) grp.add(makeTarp());
   let tent = null;
   if (!s.tarp && !PITCH.has(s.id)) { tent = makeStylishTent(i * 7 % 5 + (i > 20 ? 1 : 0)); tent.position.set(.3, 0, -1.2); grp.add(tent); }
@@ -382,6 +388,7 @@ const stream = buildStream({ scene, depth: BANK.D, P, STREAM_EXT, zAt, glowTex }
 const decor = buildDecor({ scene, P, BY, SITES, siteObjs, GRAVEL, MATLINES: MATS, FACILITIES, glowTex, BUILDINGS, FIELD });
 const life = buildLife({ scene, P, SITES, FACILITIES, STREAM_EXT, glowTex, PPM, field: FIELD, siteObjs, ribbon: terrain.ribbon, zAt });
 const wild = buildWild({ scene, P, BY, glowTex });   // 토끼·사슴·고라니, 논의 개구리·메뚜기·잠자리·반딧불이
+const nightCamp = buildNightCamp({ scene, SITES, siteObjs, fires: life.fires, glowTex, controls });   // 밤: 모닥불 불빛·불티·랜턴·달
 
 /* ---------------- 밤하늘 별 ---------------- */
 const stars = (() => { const n = 900, a = new Float32Array(n * 3);
@@ -443,7 +450,7 @@ document.getElementById("chips").addEventListener("click", e => {
   const b = e.target.closest(".chip"); if (!b) return;
   document.querySelectorAll(".chip").forEach(c => c.setAttribute("aria-pressed", c === b));
   const z = b.dataset.zone;
-  siteObjs.forEach(({ s, tag, pad }) => { const on = z === "all" || z === s.zone || (z === "tarp" && s.tarp); tag.classList.toggle("dim", !on); pad.material.opacity = on ? .35 : .05; });
+  siteObjs.forEach(({ s, tag, pad }) => { const on = z === "all" || z === s.zone || (z === "tarp" && s.tarp); tag.classList.toggle("dim", !on); pad.material.opacity = on ? .8 : .1; });
   if (z === "all") flyHome();
   else if (ZONES[z]) { const [x, zz] = P(...ZONES[z].label); flyTo([x, 0, zz], z === "호두" ? 120 : 110); }
   else flyHome();
@@ -458,7 +465,7 @@ tNight.onclick = () => {
   scene.background = night ? NIGHT.bg : DAY.bg; scene.fog.color.set(night ? NIGHT.fog : DAY.fog);
   hemi.intensity = night ? .28 : 1.3; hemi.color.set(night ? "#8fa6d8" : "#f4f8ff");
   sun.intensity = night ? .25 : 2.3; sun.color.set(night ? "#9fb4ff" : "#fff0d2");
-  lanterns.forEach(m => m.opacity = night ? .75 : 0); nightGlow.forEach(m => m.opacity = night ? .9 : 0); stars.material.opacity = night ? .9 : 0; life.setNight(night); decor.setNight(night); stream.setNight(night); wild.setNight(night);
+  lanterns.forEach(m => m.opacity = night ? .75 : 0); nightGlow.forEach(m => m.opacity = night ? .9 : 0); stars.material.opacity = night ? .9 : 0; life.setNight(night); decor.setNight(night); stream.setNight(night); wild.setNight(night); nightCamp.setNight(night);
 };
 /* ---------------- 계절 고르기: 봄·여름·가을·할로윈·겨울 ---------------- */
 const baseCols = treeGroups.map(g => { const a = []; for (let i = 0; i < g.count; i++) { const c = new THREE.Color(); if (g.instanceColor) g.getColorAt(i, c); a.push(c); } return a; });
@@ -518,7 +525,7 @@ addEventListener("resize", resize); resize();
 const ease = t => t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
 let last = performance.now();
 renderer.setAnimationLoop(now => {
-  const dt = Math.max(0, Math.min(.1, (now - last) / 1000)); last = now; life.update(now / 1000, dt); stream.update(now / 1000, dt); wild.update(now / 1000, dt); decor.update(now / 1000, dt);
+  const dt = Math.max(0, Math.min(.1, (now - last) / 1000)); last = now; life.update(now / 1000, dt); stream.update(now / 1000, dt); wild.update(now / 1000, dt); nightCamp.update(now / 1000); decor.update(now / 1000, dt);
   if (fly) { const k = Math.min(1, (now - fly.t0) / fly.dur), e = ease(k); camera.position.lerpVectors(fly.p0, fly.p1, e); controls.target.lerpVectors(fly.g0, fly.g1, e); if (k >= 1) fly = null; }
   if (tour) { const a = tour.ang + (now - tour.t0) / 1000 * .12, R = 230; camera.position.set(-12 + Math.sin(a) * R, 150 + Math.sin(a * 2) * 25, -18 + Math.cos(a) * R); controls.target.set(-12, 0, -18); }
   controls.update();
