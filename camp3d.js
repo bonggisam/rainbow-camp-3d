@@ -388,7 +388,7 @@ const stream = buildStream({ scene, depth: BANK.D, P, STREAM_EXT, zAt, glowTex }
 const decor = buildDecor({ scene, P, BY, SITES, siteObjs, GRAVEL, MATLINES: MATS, FACILITIES, glowTex, BUILDINGS, FIELD });
 const life = buildLife({ scene, P, SITES, FACILITIES, STREAM_EXT, glowTex, PPM, field: FIELD, siteObjs, ribbon: terrain.ribbon, zAt });
 const wild = buildWild({ scene, P, BY, glowTex });   // 토끼·사슴·고라니, 논의 개구리·메뚜기·잠자리·반딧불이
-const nightCamp = buildNightCamp({ scene, SITES, siteObjs, fires: life.fires, glowTex, controls });   // 밤: 모닥불 불빛·불티·랜턴·달
+const nightCamp = buildNightCamp({ scene, SITES, siteObjs, fires: life.fires || [], glowTex, controls });   // 밤: 모닥불 불빛·불티·랜턴·달
 
 /* ---------------- 밤하늘 별 ---------------- */
 const stars = (() => { const n = 900, a = new Float32Array(n * 3);
