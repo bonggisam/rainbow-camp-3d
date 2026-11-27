@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>레인보우 캠핑장 3D</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<script type="importmap">{"imports":{"three":"./lib/three.module.js","three/addons/":"./lib/addons/"}}</script>
+<style>
+:root{
+  --bg:#eef4d8; --ink:#2b2a26; --muted:#6b685c; --card:#fffdf6; --line:#e6dfca;
+  --hong:#e2573f; --sagwa:#d9497f; --hodu:#e9a21b; --tarp:#3f8f6b; --blue:#2f6fd6;
+  --shadow:0 6px 18px rgba(60,60,20,.14); --r:16px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family:"IBM Plex Sans KR",system-ui,sans-serif;overflow:hidden}
+#three{position:fixed;inset:0}
+#three canvas{display:block}
+.b3-labels{position:absolute;inset:0;pointer-events:none}
+
+/* 상단 바 */
+.top{position:fixed;left:12px;right:12px;top:12px;display:flex;gap:10px;align-items:center;z-index:5;pointer-events:none}
+.brand{pointer-events:auto;display:flex;align-items:center;gap:10px;background:#2f4a35;color:#fff;border-radius:999px;padding:6px 16px 6px 6px;box-shadow:var(--shadow)}
+.brand img{height:34px;width:34px;object-fit:contain;background:#2f4a35;border-radius:50%}
+.brand b{font-size:15px;letter-spacing:.02em;white-space:nowrap}
+.brand small{display:block;font-size:11px;opacity:.75;font-weight:400}
+.chips{pointer-events:auto;display:flex;gap:6px;flex-wrap:wrap}
+.chip{border:0;font:inherit;font-size:13px;font-weight:500;padding:7px 13px;border-radius:999px;background:var(--card);color:var(--ink);box-shadow:var(--shadow);cursor:pointer;display:flex;align-items:center;gap:6px}
+.chip i{width:10px;height:10px;border-radius:50%;background:var(--c,#999)}
+.chip[aria-pressed=true]{background:var(--ink);color:#fff}
+
+/* 오른쪽 도구 */
+.tools{position:fixed;right:12px;bottom:calc(14px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:8px;z-index:5}
+.tool{border:0;font:inherit;font-size:13px;font-weight:500;background:var(--card);box-shadow:var(--shadow);border-radius:12px;padding:9px 12px;cursor:pointer;text-align:left}
+.tool[aria-pressed=true]{background:#2f4a35;color:#fff}
+
+/* 라벨 */
+.site{pointer-events:auto;cursor:pointer;font-size:11px;font-weight:700;color:#fff;background:var(--c);border:2px solid #fff;border-radius:999px;min-width:22px;text-align:center;padding:1px 5px;box-shadow:0 2px 6px rgba(0,0,0,.25);white-space:nowrap;transform:translateY(-6px);transition:opacity .2s, transform .15s}
+.site.tarp{border-color:#fff;outline:2px solid var(--tarp);outline-offset:0}
+.site:hover,.site.on{transform:translateY(-6px) scale(1.18)}
+.site.dim{opacity:.18}
+.fac{pointer-events:auto;cursor:pointer;font-size:12px;font-weight:500;background:rgba(255,253,246,.95);color:var(--ink);border-radius:10px;padding:3px 9px;box-shadow:0 2px 8px rgba(0,0,0,.2);white-space:nowrap;border-left:4px solid var(--c,#2f4a35)}
+.fac.small{font-size:11px;padding:2px 7px}
+.zone{font-size:20px;font-weight:700;color:#fff;text-shadow:0 2px 6px rgba(0,0,0,.55);letter-spacing:.06em;white-space:nowrap}
+.zone small{display:block;font-size:11px;font-weight:500;text-align:center;letter-spacing:0}
+.place{font-size:12px;color:#fff;font-weight:500;text-shadow:0 1px 4px rgba(0,0,0,.6);white-space:nowrap}
+
+/* 정보 카드 */
+.sheet{position:fixed;left:12px;bottom:calc(14px + env(safe-area-inset-bottom));width:min(360px,calc(100vw - 24px));background:var(--card);border-radius:var(--r);box-shadow:var(--shadow);padding:16px 16px 14px;z-index:6;transform:translateY(calc(100% + 140px));visibility:hidden;transition:transform .25s ease,visibility .25s}
+.sheet.open{transform:none;visibility:visible}
+.sheet h2{margin:0 0 2px;font-size:20px;display:flex;align-items:center;gap:8px}
+.sheet h2 i{width:14px;height:14px;border-radius:50%;background:var(--c)}
+.sheet .sub{color:var(--muted);font-size:13px;margin-bottom:10px}
+.sheet ul{list-style:none;margin:0;padding:0;font-size:14px;line-height:1.7}
+.sheet li b{display:inline-block;min-width:84px;color:var(--muted);font-weight:500}
+.sheet .x{position:absolute;right:10px;top:8px;border:0;background:none;font-size:22px;cursor:pointer;color:var(--muted)}
+.tag{display:inline-block;font-size:12px;padding:1px 8px;border-radius:999px;background:#e5f1e9;color:var(--tarp);font-weight:700;margin-left:4px}
+
+.seasons{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(52px + env(safe-area-inset-bottom));z-index:5;display:flex;gap:4px;background:rgba(255,253,246,.94);border-radius:999px;padding:4px;box-shadow:var(--shadow)}
+.seasons button{border:0;font:inherit;font-size:13px;font-weight:500;background:transparent;border-radius:999px;padding:7px 12px;cursor:pointer;color:var(--ink);white-space:nowrap}
+.seasons button[aria-pressed=true]{background:#2f4a35;color:#fff}
+.legend{position:fixed;left:12px;top:64px;z-index:4;background:rgba(255,253,246,.92);border-radius:12px;padding:8px 12px;font-size:12px;box-shadow:var(--shadow);line-height:1.6}
+.legend b{font-size:13px}
+.hint{position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);background:rgba(43,42,38,.78);color:#fff;font-size:12px;border-radius:999px;padding:6px 14px;z-index:3;white-space:nowrap}
+.loading{position:fixed;inset:0;display:grid;place-items:center;background:var(--bg);z-index:9;font-size:15px;color:var(--muted);transition:opacity .4s}
+@media (max-width:640px){
+  .brand small{display:none}
+  .legend{display:none}
+  .chip{font-size:12px;padding:6px 10px}
+  .hint{display:none}
+  .top{flex-wrap:wrap}
+  .brand{padding:4px 12px 4px 4px}.brand img{height:28px;width:28px}.brand b{font-size:13px}
+  .tools{flex-direction:row;left:12px;right:12px;justify-content:space-between}
+  .tool{font-size:11px;padding:8px 6px;flex:1;text-align:center}
+  .sheet{bottom:calc(112px + env(safe-area-inset-bottom))}
+  .seasons{bottom:calc(62px + env(safe-area-inset-bottom));left:12px;right:12px;transform:none;justify-content:space-between}
+  .seasons button{padding:6px 6px;font-size:12px}
+  .zone{font-size:15px}
+}
+</style>
+</head>
+<body>
+<div id="three"></div>
+<div class="loading" id="loading">레인보우 캠핑장을 짓는 중…</div>
+
+<header class="top">
+  <div class="brand"><img src="assets/logo_white.png" alt=""><div><b>레인보우 캠핑장 3D</b><small>충북 영동 · 물한계곡 옆 관광농원</small></div></div>
+  <nav class="chips" id="chips">
+    <button class="chip" data-zone="all" aria-pressed="true">전체</button>
+    <button class="chip" data-zone="홍시" style="--c:var(--hong)"><i></i>홍시 14</button>
+    <button class="chip" data-zone="사과" style="--c:var(--sagwa)"><i></i>사과 12</button>
+    <button class="chip" data-zone="호두" style="--c:var(--hodu)"><i></i>호두 17</button>
+    <button class="chip" data-zone="tarp" style="--c:var(--tarp)"><i></i>타프존 18</button>
+  </nav>
+</header>
+
+<aside class="legend">
+  <b>사이트 43면</b><br>
+  번호를 누르면 사이트 안내<br>
+  초록 테두리는 타프 설치 사이트<br>
+  끌기: 돌려 보기 · 휠/두 손가락: 확대<br>예약: 캠핏 · 문의 010-5538-3287 (문자)
+</aside>
+
+<div class="tools">
+  <button class="tool" id="tHome">🏠 전체 보기</button>
+  <button class="tool" id="tPhoto" aria-pressed="false">🛰️ 항공사진 바닥</button>
+  <button class="tool" id="tMusic" aria-pressed="false">🎵 배경 음악</button>
+  <button class="tool" id="tNight" aria-pressed="false">🌙 밤 캠핑</button>
+  <button class="tool" id="tTour">🚁 한 바퀴 둘러보기</button>
+</div>
+
+<nav class="seasons" id="seasons" aria-label="계절 고르기">
+  <button data-season="spring">🌸 봄</button><button data-season="summer" aria-pressed="true">🌳 여름</button><button data-season="fall">🍁 가을</button><button data-season="winter">❄️ 겨울</button>
+</nav>
+
+<section class="sheet" id="sheet" aria-live="polite">
+  <button class="x" id="sheetX" aria-label="닫기">×</button>
+  <div id="sheetBody"></div>
+</section>
+<div class="hint" id="hint">사이트 번호나 시설 이름을 눌러 보세요</div>
+
+<script type="module" src="camp3d.js"></script>
+</body>
+</html>
