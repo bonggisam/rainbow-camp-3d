@@ -110,11 +110,17 @@ scene.fog = new THREE.FogExp2(DAY.fog, .00042);
 
 const camera = new THREE.PerspectiveCamera(40, 1, 1, 6000);
 const controls = new OrbitControls(camera, renderer.domElement);
-controls.enableDamping = true;
-controls.maxPolarAngle = 1.36;
-controls.minDistance = 25;
-controls.maxDistance = 1100;
+// 지도처럼: 한 손가락(왼쪽 버튼)으로 끌면 이동, 두 손가락(오른쪽 버튼)으로 돌리고 벌려 확대. 관성으로 부드럽게 멈춘다.
+controls.enableDamping = true; controls.dampingFactor = .075;
+controls.mouseButtons = { LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE };
+controls.touches = { ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_ROTATE };
+controls.zoomToCursor = true;          // 손가락·마우스가 있는 곳을 향해 확대
+controls.zoomSpeed = .9; controls.rotateSpeed = .55; controls.panSpeed = 1;
+controls.maxPolarAngle = 1.36; controls.minPolarAngle = .12;
+controls.minDistance = 12;
+controls.maxDistance = 900;
 controls.screenSpacePanning = false;
+controls.keyPanSpeed = 18; controls.listenToKeyEvents(window);   // 방향키로도 이동
 const HOME_WIDE = { pos: new THREE.Vector3(-8, 185, 215), tgt: new THREE.Vector3(-10, 0, -22) };
 const HOME_NARROW = { pos: new THREE.Vector3(-230, 430, -22), tgt: new THREE.Vector3(-10, 0, -22) };   // 휴대폰 세로: 서쪽 위에서 내려다봐 긴 캠핑장이 세로로 보이게
 const home = () => (host.clientWidth < 640 ? HOME_NARROW : HOME_WIDE);
@@ -398,13 +404,17 @@ const stars = (() => { const n = 900, a = new Float32Array(n * 3);
 
 /* ---------------- 카메라 이동 ---------------- */
 let fly = null, tour = null;
-function flyTo(tgt, dist = 70, dur = 1000) {
+// 멀리 갈수록 조금 더 오래, 가는 동안 살짝 떠올랐다 내려앉는 곡선으로 날아간다
+function startFly(p1, g1, dur) {
+  const p0 = camera.position.clone(), g0 = controls.target.clone(), far = g0.distanceTo(g1) + p0.distanceTo(p1) * .5;
+  fly = { t0: performance.now(), dur: dur || Math.min(1900, 850 + far * 2.2), p0, p1, g0, g1, lift: Math.min(60, far * .12) };
+}
+function flyTo(tgt, dist = 70, dur) {
   const t = new THREE.Vector3(...tgt);
   const dir = camera.position.clone().sub(controls.target); dir.y = 0; if (dir.length() < 1) dir.set(0, 0, 1); dir.normalize();
-  const pos = t.clone().add(dir.multiplyScalar(dist * .8)).add(new THREE.Vector3(0, dist * .75, 0));
-  fly = { t0: performance.now(), dur, p0: camera.position.clone(), p1: pos, g0: controls.target.clone(), g1: t };
+  startFly(t.clone().add(dir.multiplyScalar(dist * .8)).add(new THREE.Vector3(0, dist * .75, 0)), t, dur);
 }
-function flyHome() { const h = home(); fly = { t0: performance.now(), dur: 1100, p0: camera.position.clone(), p1: h.pos.clone(), g0: controls.target.clone(), g1: h.tgt.clone() }; }
+function flyHome() { const h = home(); startFly(h.pos.clone(), h.tgt.clone()); }
 
 /* ---------------- 정보 카드 ---------------- */
 const sheet = document.getElementById("sheet"), body = document.getElementById("sheetBody");
@@ -514,7 +524,28 @@ tTour.onclick = () => {
   tTour.setAttribute("aria-pressed", "true"); sheet.classList.remove("open");
   tour = { t0: performance.now(), ang: Math.atan2(camera.position.x - (-12), camera.position.z - (-18)) };
 };
-renderer.domElement.addEventListener("pointerdown", () => { stopTour(); fly = null; document.getElementById("hint").style.display = "none"; });
+const hintEl = document.getElementById("hint"); let hintOff = false;
+const hideHint = () => { if (hintOff) return; hintOff = true; hintEl.classList.add("gone"); };
+setTimeout(hideHint, 9000);
+renderer.domElement.addEventListener("pointerdown", () => { stopTour(); fly = null; setTimeout(hideHint, 1500); });
+renderer.domElement.addEventListener("contextmenu", e => e.preventDefault());
+// 두 번 누르면(더블클릭·더블탭) 그 자리로 부드럽게 다가간다
+const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+function zoomAt(cx, cy) {
+  const r = renderer.domElement.getBoundingClientRect(); ndc.set((cx - r.left) / r.width * 2 - 1, -(cy - r.top) / r.height * 2 + 1);
+  ray.setFromCamera(ndc, camera); const hit = ray.intersectObject(ground, false)[0]; if (!hit) return;
+  stopTour(); const d = camera.position.distanceTo(controls.target);
+  flyTo([hit.point.x, hit.point.y, hit.point.z], Math.max(22, Math.min(140, d * .5)));
+}
+let lastTap = { t: 0, x: 0, y: 0 }, downAt = null;
+renderer.domElement.addEventListener("pointerdown", e => { downAt = { x: e.clientX, y: e.clientY, t: performance.now() }; });
+renderer.domElement.addEventListener("pointerup", e => {
+  if (!downAt || Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) > 10 || performance.now() - downAt.t > 350) { downAt = null; return; }
+  const now = performance.now();
+  if (now - lastTap.t < 330 && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 30) { lastTap.t = 0; zoomAt(e.clientX, e.clientY); }
+  else lastTap = { t: now, x: e.clientX, y: e.clientY };
+  downAt = null;
+});
 
 /* ---------------- 그리기 ---------------- */
 function resize() {
@@ -522,15 +553,19 @@ function resize() {
   renderer.setSize(w, h); labels.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix();
 }
 addEventListener("resize", resize); resize();
-const ease = t => t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+const ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;   // 천천히 출발해 천천히 멈춤
+const BOUND = { x0: -215, x1: 215, z0: -135, z1: 135 }, clampV = new THREE.Vector3();
 let last = performance.now();
 renderer.setAnimationLoop(now => {
   const dt = Math.max(0, Math.min(.1, (now - last) / 1000)); last = now; life.update(now / 1000, dt); stream.update(now / 1000, dt); wild.update(now / 1000, dt); nightCamp.update(now / 1000); decor.update(now / 1000, dt);
-  if (fly) { const k = Math.min(1, (now - fly.t0) / fly.dur), e = ease(k); camera.position.lerpVectors(fly.p0, fly.p1, e); controls.target.lerpVectors(fly.g0, fly.g1, e); if (k >= 1) fly = null; }
+  if (fly) { const k = Math.min(1, (now - fly.t0) / fly.dur), e = ease(k); camera.position.lerpVectors(fly.p0, fly.p1, e); camera.position.y += Math.sin(Math.PI * e) * fly.lift; controls.target.lerpVectors(fly.g0, fly.g1, e); if (k >= 1) fly = null; }
   if (tour) { const a = tour.ang + (now - tour.t0) / 1000 * .12, R = 230; camera.position.set(-12 + Math.sin(a) * R, 150 + Math.sin(a * 2) * 25, -18 + Math.cos(a) * R); controls.target.set(-12, 0, -18); }
   controls.update();
+  // 캠핑장 밖으로 멀리 끌려 나가지 않게 보는 곳을 붙잡아 둔다
+  { const T = controls.target; clampV.set(Math.min(BOUND.x1, Math.max(BOUND.x0, T.x)) - T.x, 0, Math.min(BOUND.z1, Math.max(BOUND.z0, T.z)) - T.z);
+    if (clampV.x || clampV.z) { T.add(clampV); camera.position.add(clampV); } }
   renderer.render(scene, camera); labels.render(scene, camera);
 });
 const ld = document.getElementById("loading"); ld.style.opacity = 0; setTimeout(() => ld.remove(), 450);
 setSeason("summer");
-window.__camp = { scene, camera, controls, terrain, life, decor };
+window.__camp = { scene, camera, controls, terrain, life, decor, renderer };
