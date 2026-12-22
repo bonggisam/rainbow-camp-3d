@@ -274,11 +274,11 @@ for (const [cx, cy, r] of [[1840, 893, 30], [2510, 888, 30], [2245, 1732, 18], [
   });
   // 사과 열매
   const apples = trees.filter(t => t[3] === 3), fruit = new THREE.InstancedMesh(new THREE.SphereGeometry(.16, 6, 5), new THREE.MeshLambertMaterial({ color: "#d8282a" }), apples.length * 7);
-  let nf = 0; apples.forEach(([px, py, s]) => { const [x, z] = P(px, py); for (let k = 0; k < 7; k++) { const a = Math.random() * 6.28, h = 2.6 + Math.random() * 2; p.set(x + Math.cos(a) * 2.1 * s, h * s + .6 + BY(x, z), z + Math.sin(a) * 2.1 * s); m.compose(p, q.identity(), sc.set(1, 1, 1)); fruit.setMatrixAt(nf++, m); } });
+  let nf = 0; apples.forEach(([px, py, s]) => { const [x, z] = P(px, py); for (let k = 0; k < 7; k++) { const a = Math.random() * 6.28, h = 2.7 + Math.random() * 1.4; p.set(x + Math.cos(a) * 1.75 * s, h * s + .6 + BY(x, z), z + Math.sin(a) * 1.75 * s); m.compose(p, q.identity(), sc.set(1, 1, 1)); fruit.setMatrixAt(nf++, m); } });
   scene.add(fruit); appleFruit = fruit;
   // 감(가을·할로윈·첫눈에만)
   const kaki = trees.filter(t => t[3] === 5); persimmons = new THREE.InstancedMesh(new THREE.SphereGeometry(.17, 6, 5), new THREE.MeshLambertMaterial({ color: "#f08a1c" }), kaki.length * 14);
-  let nk = 0; kaki.forEach(([px, py, s]) => { const [x, z] = P(px, py); for (let k = 0; k < 14; k++) { const a = Math.random() * 6.28, h = 2.8 + Math.random() * 2; p.set(x + Math.cos(a) * 2 * s, h * s + .4 + BY(x, z), z + Math.sin(a) * 2 * s); m.compose(p, q.identity(), sc.set(1, 1, 1)); persimmons.setMatrixAt(nk++, m); } });
+  let nk = 0; kaki.forEach(([px, py, s]) => { const [x, z] = P(px, py); for (let k = 0; k < 14; k++) { const a = Math.random() * 6.28, h = 2.7 + Math.random() * 1.4; p.set(x + Math.cos(a) * 1.75 * s, h * s + .4 + BY(x, z), z + Math.sin(a) * 1.75 * s); m.compose(p, q.identity(), sc.set(1, 1, 1)); persimmons.setMatrixAt(nk++, m); } });
   persimmons.visible = false; scene.add(persimmons); treeGroups = groups;
   groups.forEach((g, k) => { g.count = counts[k]; g.castShadow = true; if (g.instanceColor) g.instanceColor.needsUpdate = true; scene.add(g); });
   trunk.castShadow = true; scene.add(trunk);

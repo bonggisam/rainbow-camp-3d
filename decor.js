@@ -382,7 +382,7 @@ export function buildDecor({ scene, P, BY = () => 0, SITES, siteObjs, GRAVEL, MA
     const gm = makePerson(false, { shirt: "#c76b8e", pants: "#5c4a6b" }), gp = spots.lettuce[Math.floor(spots.lettuce.length * .4)];
     gm.root.position.set(gp.x + .7, 0, gp.z); facing(gm, -1, 0); scene.add(gm.root);
     const hat = new THREE.Mesh(new THREE.CylinderGeometry(.36, .36, .04, 12), mat("#f2f0ea")); hat.position.y = .14; gm.head.add(hat);
-    gm.body.position.y = -.45; gm.legL.rotation.x = gm.legR.rotation.x = 1.1; gm.torso.rotation.x = .4; gm.armR.rotation.x = -1.2;
+    gm.body.position.y = -.45; gm.legL.rotation.x = gm.legR.rotation.x = .2; if (gm.kneeL) gm.kneeL.rotation.x = gm.kneeR.rotation.x = 1.55; gm.torso.rotation.x = .4; gm.armR.rotation.x = -1.2;
     const basket = new THREE.Mesh(new THREE.CylinderGeometry(.28, .22, .25, 10), mat("#a8834f")); basket.position.set(gp.x + 1.3, .13, gp.z + .5); scene.add(basket); }
   const vp = new THREE.Vector3(), vq = new THREE.Quaternion(), vs = new THREE.Vector3();
 
