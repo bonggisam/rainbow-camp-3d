@@ -1,5 +1,6 @@
 // 캠핑장의 생활 — 계곡 물결, 캠핑하는 가족, 모닥불, 텐트 치는 사람, 걷는 사람, 뛰노는 아이들, 계곡 물놀이, 새.
 import * as THREE from "three";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 
 let seed = 20260727;
 const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -8,28 +9,60 @@ const MATS = new Map();
 const mat = c => { if (!MATS.has(c)) MATS.set(c, new THREE.MeshLambertMaterial({ color: c })); return MATS.get(c); };
 
 /* ---------------- 사람 ---------------- */
-const legG = new THREE.BoxGeometry(.15, .84, .17); legG.translate(0, -.42, 0);
-const torsoG = new THREE.BoxGeometry(.42, .6, .25);
-const armG = new THREE.BoxGeometry(.11, .58, .12); armG.translate(0, -.29, 0);
-const headG = new THREE.SphereGeometry(.14, 10, 8);
-const hairG = new THREE.SphereGeometry(.148, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2);
-const capG = new THREE.CylinderGeometry(.16, .16, .07, 10);
-const SHIRT = ["#e2573f", "#2f6fd6", "#f2c14a", "#ffffff", "#3f8f6b", "#d9497f", "#7a4fb5", "#f08c2e", "#5c6f86", "#c7d9e8", "#1f2a44"];
-const PANTS = ["#2b3a55", "#3b3b3b", "#6b5a45", "#46506b", "#c9b48a", "#2f4a35"];
+// 둥근 팔다리(캡슐)·허리·목·신발·반팔/반바지·머리 모양·눈까지 — 관절 위치는 예전과 같아 동작 코드는 그대로 쓴다
+const thighG = new THREE.CapsuleGeometry(.085, .3, 3, 8).translate(0, -.22, 0);
+const shinG = new THREE.CapsuleGeometry(.07, .32, 3, 8).translate(0, -.6, 0);
+const shoeG = new THREE.BoxGeometry(.14, .09, .26).translate(0, -.83, .05);
+const torsoG = new THREE.CylinderGeometry(.215, .175, .6, 12).scale(1, 1, .62);
+const chestG = new THREE.SphereGeometry(.215, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, .45, .62).translate(0, .3, 0);   // 둥근 어깨
+const hipG = new THREE.CylinderGeometry(.18, .17, .14, 12).scale(1, 1, .7);
+const sleeveG = new THREE.CapsuleGeometry(.062, .2, 3, 8).translate(0, -.15, 0);
+const foreG = new THREE.CapsuleGeometry(.052, .28, 3, 8).translate(0, -.42, 0);
+const longSleeveG = new THREE.CapsuleGeometry(.06, .46, 3, 8).translate(0, -.29, 0);
+const headG = new THREE.SphereGeometry(.14, 14, 10);
+const handG = new THREE.SphereGeometry(.055, 8, 6);
+const neckG = new THREE.CylinderGeometry(.055, .06, .1, 8).translate(0, -.15, 0);
+const hairG = new THREE.SphereGeometry(.152, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2);
+const longHairG = new THREE.CapsuleGeometry(.12, .16, 3, 8).scale(1.05, 1, .55).translate(0, -.12, -.08);
+const tailG = new THREE.SphereGeometry(.06, 8, 6).scale(1, 1.4, 1).translate(0, -.02, -.17);
+const eyeG = new THREE.SphereGeometry(.02, 6, 4);
+const capG = new THREE.CylinderGeometry(.16, .16, .07, 12);
+const brimG = new THREE.BoxGeometry(.2, .02, .14).translate(0, 0, .14);
+const SHIRT = ["#e2573f", "#2f6fd6", "#f2c14a", "#ffffff", "#3f8f6b", "#d9497f", "#7a4fb5", "#f08c2e", "#5c6f86", "#c7d9e8", "#1f2a44", "#e9e0cc", "#8a9a6a"];
+const PANTS = ["#2b3a55", "#3b3b3b", "#6b5a45", "#46506b", "#c9b48a", "#2f4a35", "#5a6a7a"];
 const SKIN = ["#f1c9a5", "#e8b893", "#d9a57f", "#f4d2b4"];
 const HAIR = ["#1d1a17", "#2d241d", "#3b2b20", "#14110f", "#5a4636"];
+const SHOES = ["#f2f2ee", "#2a2a2a", "#6b5a45", "#c62828", "#2f6fd6"];
+// 부위마다 여러 조각을 색칠한 채 한 덩어리로 합쳐(그리기 횟수 절약) 같은 옷차림은 다시 쓴다
+const SKIN_MAT = new THREE.MeshLambertMaterial({ vertexColors: true }), GCACHE = new Map(), _c = new THREE.Color();
+const T = (g, f) => { g = g.clone(); f && f(g); return g; };
+function painted(key, parts) {
+  if (GCACHE.has(key)) return GCACHE.get(key);
+  const gs = parts.map(([g, col]) => { const n = g.index ? g.toNonIndexed() : g.clone(); _c.set(col); const a = new Float32Array(n.attributes.position.count * 3);
+    for (let i = 0; i < a.length; i += 3) { a[i] = _c.r; a[i + 1] = _c.g; a[i + 2] = _c.b; } n.setAttribute("color", new THREE.BufferAttribute(a, 3)); n.deleteAttribute("uv"); return n; });
+  const m = mergeGeometries(gs); GCACHE.set(key, m); return m;
+}
+const piece = (parent, key, parts) => { const o = new THREE.Mesh(painted(key, parts), SKIN_MAT); o.castShadow = true; parent.add(o); return o; };
 export function makePerson(kid = false, opts = {}) {
   const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
   const shirt = opts.shirt || pick(SHIRT), pants = opts.pants || (kid && rnd() < .5 ? pick(SHIRT) : pick(PANTS)), skin = pick(SKIN);
-  const leg = x => { const g = new THREE.Group(); g.position.set(x, .86, 0); const m = new THREE.Mesh(legG, mat(pants)); m.castShadow = true; g.add(m); body.add(g); return g; };
+  const shorts = rnd() < .45, shortSleeve = rnd() < .55, shoe = pick(SHOES), hairCol = pick(HAIR), style = rnd();
+  const legKey = `L${pants}${shorts ? skin : ""}${shoe}`, legParts = [[thighG, pants], [shinG, shorts ? skin : pants], [shoeG, shoe]];
+  const leg = x => { const g = new THREE.Group(); g.position.set(x, .86, 0); piece(g, legKey, legParts); body.add(g); return g; };
   const legL = leg(-.1), legR = leg(.1);
-  const torso = new THREE.Mesh(torsoG, mat(shirt)); torso.position.y = 1.16; torso.castShadow = true; body.add(torso);
-  const arm = x => { const g = new THREE.Group(); g.position.set(x, 1.43, 0); g.add(new THREE.Mesh(armG, mat(shirt))); const hand = new THREE.Mesh(headG, mat(skin)); hand.scale.setScalar(.38); hand.position.y = -.6; g.add(hand); body.add(g); return g; };
-  const armL = arm(-.27), armR = arm(.27);
-  const head = new THREE.Group(); head.position.y = 1.62; body.add(head);
-  head.add(new THREE.Mesh(headG, mat(skin)));
-  const hair = new THREE.Mesh(hairG, mat(pick(HAIR))); hair.position.y = .01; hair.rotation.x = -.25; head.add(hair);
-  if (!kid && rnd() < .3) { const cap = new THREE.Mesh(capG, mat(pick(["#2f4a35", "#e9e4d8", "#1f2a44", "#c9553f"]))); cap.position.y = .12; head.add(cap); }
+  piece(body, `H${pants}`, [[hipG, pants]]).position.y = .9;
+  const torso = piece(body, `T${shirt}`, [[torsoG, shirt], [chestG, shirt]]); torso.position.y = 1.16;
+  const armParts = shortSleeve ? [[sleeveG, shirt], [foreG, skin], [T(handG, g => g.translate(0, -.62, 0)), skin]] : [[longSleeveG, shirt], [T(handG, g => g.translate(0, -.62, 0)), skin]];
+  const arm = x => { const g = new THREE.Group(); g.position.set(x, 1.41, 0); piece(g, `A${shirt}${shortSleeve ? skin : "l" + skin}`, armParts); body.add(g); return g; };
+  const armL = arm(-.275), armR = arm(.275);
+  const head = new THREE.Group(); head.position.y = 1.64; body.add(head);
+  const capCol = !kid && rnd() < .3 ? pick(["#2f4a35", "#e9e4d8", "#1f2a44", "#c9553f"]) : null;
+  const hs = style < .3 ? 1 : style < .45 ? 2 : 0;
+  const headParts = [[T(headG, g => g.scale(.95, 1.06, 1)), skin], [neckG, skin], [T(eyeG, g => g.translate(-.05, .02, .128)), "#1c1712"], [T(eyeG, g => g.translate(.05, .02, .128)), "#1c1712"],
+    [T(hairG, g => { g.rotateX(-.3); g.translate(0, .015, -.01); }), hairCol]];
+  if (hs === 1) headParts.push([longHairG, hairCol]); else if (hs === 2) headParts.push([tailG, hairCol]);
+  if (capCol) headParts.push([T(capG, g => g.translate(0, .12, 0)), capCol], [T(brimG, g => g.translate(0, .12, 0)), capCol]);
+  piece(head, `D${skin}${hairCol}${hs}${capCol}`, headParts);
   if (kid) { root.scale.setScalar(.8); head.scale.setScalar(1.3); } else root.scale.setScalar(1.3);   // 멀리서도 보이게 실제보다 조금 크게
   return { root, body, legL, legR, armL, armR, torso, head, kid };
 }

@@ -13,33 +13,41 @@ const guy = (pairs, color = "#e8e4da") => { const pts = []; pairs.forEach(([a, b
 
 /* ---------------- 텐트(입구는 +z 쪽) ---------------- */
 const CANVAS = ["#efe6d2", "#e4d8bd", "#d8c9a8"], OLIVE = ["#7a7d5a", "#6b6f4e", "#8a8466"], CHAR = ["#3d4046", "#4a4e55"], TERRA = ["#c2785a", "#b46a4f"], SAND = ["#cdbf9f", "#bfae8a"];
+// 텐트 천: 바느질 솔기·천 결·아래로 갈수록 살짝 어두운 흙때(색은 재질 색이 정함)
+const fabricTex = (() => { const c = document.createElement("canvas"); c.width = c.height = 256; const g = c.getContext("2d"); g.fillStyle = "#ffffff"; g.fillRect(0, 0, 256, 256);
+  for (let k = 0; k < 3000; k++) { g.fillStyle = `rgba(0,0,0,${Math.random() * .05})`; g.fillRect(Math.random() * 256, Math.random() * 256, 2, 1); }
+  for (let x = 0; x < 256; x += 32) { g.fillStyle = "rgba(0,0,0,.16)"; g.fillRect(x, 0, 2, 256); g.fillStyle = "rgba(255,255,255,.35)"; g.fillRect(x + 2, 0, 1, 256); }
+  const gr = g.createLinearGradient(0, 200, 0, 256); gr.addColorStop(0, "rgba(70,55,35,0)"); gr.addColorStop(1, "rgba(70,55,35,.35)"); g.fillStyle = gr; g.fillRect(0, 200, 256, 56);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; })();
+const FB = new Map();
+const fab = (c, side = 1) => { const k = c + side; if (!FB.has(k)) FB.set(k, new THREE.MeshLambertMaterial({ color: c, map: fabricTex, side: side ? THREE.DoubleSide : THREE.FrontSide })); return FB.get(k); };
 function bell() {   // 벨텐트(글램핑 캔버스)
   const g = new THREE.Group(), c = pick(CANVAS), trim = pick(["#b46a4f", "#6b6f4e", "#3d4046"]);
-  const wall = new THREE.Mesh(new THREE.CylinderGeometry(2.4, 2.4, .8, 28, 1, true), mat(c, 1)); wall.position.y = .4; g.add(wall);
-  const roof = new THREE.Mesh(new THREE.ConeGeometry(2.48, 2.3, 28, 1, true), mat(c, 1)); roof.position.y = .8 + 1.15; g.add(roof);
+  const wall = new THREE.Mesh(new THREE.CylinderGeometry(2.4, 2.4, .8, 28, 1, true), fab(c)); wall.position.y = .4; g.add(wall);
+  const roof = new THREE.Mesh(new THREE.ConeGeometry(2.48, 2.3, 28, 1, true), fab(c)); roof.position.y = .8 + 1.15; g.add(roof);
   const band = new THREE.Mesh(new THREE.TorusGeometry(2.45, .05, 4, 28), mat(trim)); band.rotation.x = Math.PI / 2; band.position.y = .8; g.add(band);
   const cap = new THREE.Mesh(new THREE.ConeGeometry(.22, .35, 10), mat(trim)); cap.position.y = 3.2; g.add(cap);
   const door = new THREE.Mesh(new THREE.PlaneGeometry(1, .78), mat("#2c2a26")); door.position.set(0, .4, 2.41); g.add(door);
-  const flap = new THREE.Mesh(new THREE.CylinderGeometry(.09, .09, 1.05, 8), mat(c)); flap.rotation.z = Math.PI / 2; flap.position.set(0, .82, 2.45); g.add(flap);
+  const flap = new THREE.Mesh(new THREE.CylinderGeometry(.09, .09, 1.05, 8), fab(c)); flap.rotation.z = Math.PI / 2; flap.position.set(0, .82, 2.45); g.add(flap);
   const L = []; for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2 + .2; L.push([[Math.cos(a) * 2.45, .82, Math.sin(a) * 2.45], [Math.cos(a) * 3.6, 0, Math.sin(a) * 3.6]]); }
   g.add(guy(L)); return shadow(g);
 }
 function tunnel() {   // 터널형(거실형) 텐트
   const g = new THREE.Group(), c = pick([...SAND, ...OLIVE]), acc = pick(["#2f3134", "#c2785a", "#e9e0cc"]);
   const geo = new THREE.CylinderGeometry(1.3, 1.3, 4.6, 20, 1, true, 0, Math.PI); geo.rotateZ(Math.PI / 2); geo.rotateY(Math.PI / 2);
-  const body = new THREE.Mesh(geo, mat(c, 1)); body.scale.y = .95; g.add(body);
+  const body = new THREE.Mesh(geo, fab(c)); body.scale.y = .95; g.add(body);
   for (const z of [-2.3, -.8, .8, 2.3]) { const arc = new THREE.Mesh(new THREE.TorusGeometry(1.32, .045, 5, 20, Math.PI), mat(acc)); arc.position.z = z; arc.scale.y = .95; g.add(arc); }
   const capG = new THREE.CircleGeometry(1.3, 20, 0, Math.PI);
-  const back = new THREE.Mesh(capG, mat(c, 1)); back.position.z = -2.3; back.scale.y = .95; g.add(back);
-  const front = new THREE.Mesh(capG, mat(c, 1)); front.position.z = 2.3; front.scale.y = .95; g.add(front);
+  const back = new THREE.Mesh(capG, fab(c)); back.position.z = -2.3; back.scale.y = .95; g.add(back);
+  const front = new THREE.Mesh(capG, fab(c)); front.position.z = 2.3; front.scale.y = .95; g.add(front);
   const door = new THREE.Mesh(new THREE.CircleGeometry(.85, 16, 0, Math.PI), mat("#2c2a26")); door.position.z = 2.31; g.add(door);
   g.add(guy([[[0, 1.25, 2.3], [0, 0, 3.6]], [[0, 1.25, -2.3], [0, 0, -3.6]], [[1.1, .7, 2.3], [2, 0, 3.3]], [[-1.1, .7, 2.3], [-2, 0, 3.3]]]));
   g.rotation.y = rnd() < .5 ? 0 : .25; return shadow(g);
 }
 function teepee() {   // 티피(인디언) 텐트
   const g = new THREE.Group(), c = pick(CANVAS), b = pick(TERRA.concat(OLIVE));
-  const cone = new THREE.Mesh(new THREE.ConeGeometry(2.05, 3.7, 10, 1, true), mat(c, 1)); cone.position.y = 1.85; g.add(cone);
-  const skirt = new THREE.Mesh(new THREE.CylinderGeometry(1.62, 2.06, .7, 10, 1, true), mat(b, 1)); skirt.position.y = .35; g.add(skirt);
+  const cone = new THREE.Mesh(new THREE.ConeGeometry(2.05, 3.7, 10, 1, true), fab(c)); cone.position.y = 1.85; g.add(cone);
+  const skirt = new THREE.Mesh(new THREE.CylinderGeometry(1.62, 2.06, .7, 10, 1, true), fab(b)); skirt.position.y = .35; g.add(skirt);
   for (let k = 0; k < 4; k++) { const p = new THREE.Mesh(new THREE.CylinderGeometry(.04, .04, 1, 5), mat("#8a6a48")); p.position.y = 3.85; p.rotation.set(Math.cos(k * 1.6) * .35, 0, Math.sin(k * 1.6) * .35); g.add(p); }
   const sh = new THREE.Shape(); sh.moveTo(-.5, 0); sh.lineTo(.5, 0); sh.lineTo(0, 1.4); sh.lineTo(-.5, 0);
   const door = new THREE.Mesh(new THREE.ShapeGeometry(sh), mat("#2c2a26")); door.position.set(0, .01, 2.03); door.rotation.x = -.5; g.add(door);
@@ -48,20 +56,20 @@ function teepee() {   // 티피(인디언) 텐트
 function ridgeHexa() {   // A형 텐트 + 헥사타프(거실)
   const g = new THREE.Group(), c = pick([...OLIVE, ...SAND, ...CHAR]), t = pick(["#e9e0cc", "#cdbf9f", "#7a7d5a", "#3d4046"]);
   const sh = new THREE.Shape(); sh.moveTo(-1.2, 0); sh.lineTo(0, 1.6); sh.lineTo(1.2, 0); sh.lineTo(-1.2, 0);
-  const tent = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: 2.8, bevelEnabled: false }), mat(c)); tent.position.z = -1.4; g.add(tent);
+  const tent = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: 2.8, bevelEnabled: false }), fab(c)); tent.position.z = -1.4; g.add(tent);
   const ds = new THREE.Shape(); ds.moveTo(-.55, 0); ds.lineTo(0, 1.05); ds.lineTo(.55, 0); ds.lineTo(-.55, 0);
   const door = new THREE.Mesh(new THREE.ShapeGeometry(ds), mat("#2c2a26")); door.position.z = 1.41; g.add(door);
   // 헥사타프: 얕은 육각뿔 천 + 기둥 2개 + 스트링
   const tarp = new THREE.Group(); tarp.position.set(.6, 0, 3.4); g.add(tarp);
-  const cloth = new THREE.Mesh(new THREE.ConeGeometry(3, .55, 6, 1, true), mat(t, 1)); cloth.scale.set(1.15, 1, .85); cloth.position.y = 2.35; tarp.add(cloth);
+  const cloth = new THREE.Mesh(new THREE.ConeGeometry(3, .55, 6, 1, true), fab(t, 1)); cloth.scale.set(1.15, 1, .85); cloth.position.y = 2.35; tarp.add(cloth);
   for (const sx of [-1, 1]) { const pole = new THREE.Mesh(new THREE.CylinderGeometry(.03, .03, 2.65, 6), mat("#2f3134")); pole.position.set(sx * 3.45, 1.32, 0); tarp.add(pole); }
   tarp.add(guy([[[3.45, 2.6, 0], [4.9, 0, .9]], [[3.45, 2.6, 0], [4.9, 0, -.9]], [[-3.45, 2.6, 0], [-4.9, 0, .9]], [[-3.45, 2.6, 0], [-4.9, 0, -.9]], [[0, 2.1, 2.5], [0, 0, 3.6]], [[0, 2.1, -2.5], [0, 0, -3.6]]]));
   g.userData.hexa = tarp; return shadow(g);
 }
 function dome() {   // 투톤 돔 + 앞 전실
   const g = new THREE.Group(), c = pick([...CHAR, ...OLIVE, "#e9e0cc"]), a = pick(["#e08a3c", "#d9d2c0", "#6b6f4e", "#c2785a"]);
-  const d = new THREE.Mesh(new THREE.SphereGeometry(1.7, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), mat(c)); d.scale.set(1.2, .85, 1); g.add(d);
-  const v = new THREE.Mesh(new THREE.SphereGeometry(1.15, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), mat(a)); v.scale.set(1, .7, .8); v.position.z = 1.5; g.add(v);
+  const d = new THREE.Mesh(new THREE.SphereGeometry(1.7, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), fab(c)); d.scale.set(1.2, .85, 1); g.add(d);
+  const v = new THREE.Mesh(new THREE.SphereGeometry(1.15, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), fab(a)); v.scale.set(1, .7, .8); v.position.z = 1.5; g.add(v);
   for (const r of [.6, -.6]) { const pole = new THREE.Mesh(new THREE.TorusGeometry(1.75, .03, 4, 24, Math.PI), mat("#222")); pole.scale.set(1.2, .85, 1); pole.rotation.y = r + Math.PI / 2; g.add(pole); }
   const door = new THREE.Mesh(new THREE.CircleGeometry(.55, 14, 0, Math.PI), mat("#2c2a26")); door.position.set(0, 0, 2.42); g.add(door);
   return shadow(g);
